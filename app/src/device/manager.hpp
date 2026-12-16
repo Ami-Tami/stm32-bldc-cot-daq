@@ -12,67 +12,59 @@
 #define MAX_PATH 260
 
 namespace Render {
-    class ImGuiManager;
+class ImGuiManager;
 }
 
 namespace Device {
 class PacketParser {
-public:
-    using PacketCallback = std::function<void(const packet_header_t*)>;
+   public:
+    using PacketCallback = std::function<void(const packet_header_t *)>;
 
-    PacketParser(){}
-    ~PacketParser(){}
-    
-    void SetCallback(PacketCallback cb) {
-        this->m_callback = cb;
-    }
+    PacketParser() {}
+    ~PacketParser() {}
+
+    void SetCallback(PacketCallback cb) { m_callback = cb; }
     void Feed(const std::span<const uint8_t> data);
 
-private:
+   private:
     std::vector<uint8_t> m_buffer;
     PacketCallback m_callback = nullptr;
 };
 
 class FFTHandler {
-public:
+   public:
     FFTHandler() : m_hasSpeedFFT(false) {};
-    ~FFTHandler(){};
+    ~FFTHandler() {};
 
     inline void SetupFFT(size_t speedRevSize, size_t adcRevSize, size_t revCount) {
-        this->m_speedSize = speedRevSize * revCount;
-        this->m_adcSize = adcRevSize * revCount;
+        m_speedSize = speedRevSize * revCount;
+        m_adcSize = adcRevSize * revCount;
 
-        this->m_speedRevSize = speedRevSize;
-        this->m_adcRevSize = adcRevSize;
+        m_speedRevSize = speedRevSize;
+        m_adcRevSize = adcRevSize;
     }
 
-    void ParseSpeed(const std::vector<double>& data);
-    void ParseADC(const std::vector<uint16_t>& data);
+    void ParseSpeed(const std::vector<double> &data);
+    void ParseADC(const std::vector<uint16_t> &data);
     void CalculateFFT();
 
     inline bool HasSpeedFFT() const { return m_hasSpeedFFT; }
 
-    inline const std::vector<double> GetSpeedPlot() const {
-        return m_speedPlot;
-    }
-    inline const std::vector<double> GetADCPlot(int i) const {
-        return m_adcPlot[i];
-    }
+    inline const std::vector<double> GetSpeedPlot() const { return m_speedPlot; }
+    inline const std::vector<double> GetADCPlot(int i) const { return m_adcPlot[i]; }
 
-    inline const std::vector<double>& GetSpeedFFT() const { 
+    inline const std::vector<double> &GetSpeedFFT() const {
         std::lock_guard lock(m_mutex);
         return m_speedOutput;
     }
-    inline const std::vector<double>& GetADCFFT(int i) const {
+    inline const std::vector<double> &GetADCFFT(int i) const {
         std::lock_guard lock(m_mutex);
         return m_adcOutput[i];
     }
 
-    inline double GetSpeedAverage() const {
-        return m_speedAverage;
-    }
+    inline double GetSpeedAverage() const { return m_speedAverage; }
 
-private:
+   private:
     size_t m_speedSize;
     size_t m_adcSize;
     size_t m_speedRevSize;
@@ -92,15 +84,13 @@ private:
 };
 
 class Manager {
-public:
+   public:
     friend class Render::ImGuiManager;
 
     Manager() : m_rotationsToAnalise(20) {}
-    ~Manager(){
-        this->EndCapture();
-    }
+    ~Manager() { this->EndCapture(); }
 
-    static Manager& Get() {
+    static Manager &Get() {
         static Manager instance;
         return instance;
     }
@@ -113,32 +103,28 @@ public:
     void BeginCapture();
     void EndCapture();
 
-    inline const FFTHandler& GetFFT() const { return m_fft; }
-    inline config_t& GetConfig() { return m_deviceConfig; }
+    inline const FFTHandler &GetFFT() const { return m_fft; }
+    inline config_t &GetConfig() { return m_deviceConfig; }
 
-	inline const std::string& GetDeviceName() const { return m_deviceName; }
-	inline uint32_t GetDeviceClock() const { return m_deviceInfo.clock; }
-    inline const device_conf_t& GetDeviceInfo() const { return m_deviceInfo; }
+    inline const std::string &GetDeviceName() const { return m_deviceName; }
+    inline uint32_t GetDeviceClock() const { return m_deviceInfo.clock; }
+    inline const device_conf_t &GetDeviceInfo() const { return m_deviceInfo; }
 
     inline uint32_t GetEffectiveResolution(bool isADC) const {
         uint32_t base = m_deviceConfig.encoder_resolution;
         if (isADC) base /= m_deviceConfig.adc_div;
-        
+
         return base << m_deviceConfig.encoder_mode;
     }
 
-private:
+   private:
     void _ProcessPacket(const packet_header_t *header);
     void _OnDataReceive(const std::span<uint8_t> &data);
 
     static void _OnConnect();
     static void _OnDisconnect();
-    static void __OnDataReceive(const std::span<uint8_t> &data) {
-        Manager::Get()._OnDataReceive(data);
-    }
-    static void __ProcessPacket(const packet_header_t* header) {
-        Manager::Get()._ProcessPacket(header);
-    }
+    static void __OnDataReceive(const std::span<uint8_t> &data) { Manager::Get()._OnDataReceive(data); }
+    static void __ProcessPacket(const packet_header_t *header) { Manager::Get()._ProcessPacket(header); }
 
     PacketParser m_parser;
     FFTHandler m_fft;
@@ -159,4 +145,4 @@ private:
 
     std::thread m_fftThread;
 };
-} // namespace Device
+}  // namespace Device
