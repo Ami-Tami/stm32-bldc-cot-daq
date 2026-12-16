@@ -51,9 +51,6 @@ bool server_send_data(const void* data, size_t size) {
 
 		p += chunk;
 		size -= chunk;
-
-		ret = tcp_output(s_client_pcb);
-		if (ret != ERR_OK) return false;
 	}
 
 	return true;

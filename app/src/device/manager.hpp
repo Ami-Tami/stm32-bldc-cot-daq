@@ -120,6 +120,13 @@ public:
 	inline uint32_t GetDeviceClock() const { return m_deviceInfo.clock; }
     inline const device_conf_t& GetDeviceInfo() const { return m_deviceInfo; }
 
+    inline uint32_t GetEffectiveResolution(bool isADC) const {
+        uint32_t base = m_deviceConfig.encoder_resolution;
+        if (isADC) base /= m_deviceConfig.adc_div;
+        
+        return base << m_deviceConfig.encoder_mode;
+    }
+
 private:
     void _ProcessPacket(const packet_header_t *header);
     void _OnDataReceive(const std::span<uint8_t> &data);

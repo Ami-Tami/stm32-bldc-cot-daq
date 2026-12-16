@@ -227,7 +227,7 @@ void ImGuiManager::RenderPlots(float y) {
     );
 
 
-    float resolution = device.GetConfig().encoder_resolution;
+    float resolution = device.GetEffectiveResolution(false);
     std::string plotName;
     int adcChannel = -1;
 
@@ -252,10 +252,17 @@ void ImGuiManager::RenderPlots(float y) {
                     }
                     ImGui::PopID();
                 }
+                if(ImGui::BeginTabItem("All ADC##fftbar")) {
+                    plotName = "All ADC FFT";
+
+                    mag = fft.GetADCFFT(0);
+                    adcChannel = 100;
+                    ImGui::EndTabItem();
+                }
                 ImGui::EndTabBar();
             }
 
-            if (adcChannel > -1) resolution /= (float)device.GetConfig().adc_div;
+            if (adcChannel > -1) resolution = device.GetEffectiveResolution(true);
 
             std::vector<double> freq(mag.size(), 0);
 
@@ -272,8 +279,18 @@ void ImGuiManager::RenderPlots(float y) {
                 ImPlot::SetupAxes("Order", "Magnitude");
                 ImPlot::SetupAxisLimits(ImAxis_X1, 0.0, 8.0);
 
-                ImPlot::PlotLine(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
-                ImPlot::PlotScatter(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
+                if (adcChannel == 100) {
+                    for(int i = 0; i < ADC_CHANNEL_COUNT; i++) {
+                        mag = fft.GetADCFFT(i);
+                        const char* plotADC = std::format("ADC {}", i+1).c_str();
+                        ImPlot::PlotLine(plotADC, freq.data(), mag.data(), (int)mag.size());
+                        ImPlot::PlotScatter(plotADC, freq.data(), mag.data(), (int)mag.size());
+                    }
+                } 
+                else {
+                    ImPlot::PlotLine(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
+                    ImPlot::PlotScatter(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
+                }
 
                 ImPlot::EndPlot();
             }
@@ -300,12 +317,20 @@ void ImGuiManager::RenderPlots(float y) {
                     }
                     ImGui::PopID();
                 }
+                
+                if(ImGui::BeginTabItem("All ADC##timeplot")) {
+                    plotName = "All ADC";
+
+                    mag = fft.GetADCPlot(0);
+                    adcChannel = 100;
+                    ImGui::EndTabItem();
+                }
 
                 ImGui::EndTabBar();
             }
             ImGui::PopID();
 
-            if (adcChannel > -1) resolution /= (float)device.GetConfig().adc_div;
+            if (adcChannel > -1) resolution = device.GetEffectiveResolution(true);
 
             std::vector<double> freq(mag.size(), 0);
 
@@ -319,11 +344,22 @@ void ImGuiManager::RenderPlots(float y) {
             }
 
             if(ImPlot::BeginPlot(plotName.c_str(), ImVec2(-1, -1))) {
-                ImPlot::SetupAxes("Order", "Value");
+                ImPlot::SetupAxes("Revolutions", "Value");
                 ImPlot::SetupAxisLimits(ImAxis_X1, 0.0, 8.0);
 
-                ImPlot::PlotLine(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
-                ImPlot::PlotScatter(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
+                if (adcChannel == 100) {
+                    for(int i = 0; i < ADC_CHANNEL_COUNT; i++) {
+                        mag = fft.GetADCPlot(i);
+                        const char* plotADC = std::format("ADC {}", i+1).c_str();
+                        ImPlot::PlotLine(plotADC, freq.data(), mag.data(), (int)mag.size());
+                        ImPlot::PlotScatter(plotADC, freq.data(), mag.data(), (int)mag.size());
+                    }
+                } 
+                else {
+                    ImPlot::PlotLine(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
+                    ImPlot::PlotScatter(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
+                }
+
 
                 ImPlot::EndPlot();
             }

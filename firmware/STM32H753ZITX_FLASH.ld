@@ -180,10 +180,10 @@ SECTIONS
 	
 	.no_cache (NOLOAD) :
 	{
-    . = ALIGN(32);
-    *(.no_cache)
-    *(.no_cache.*)
-    . = ALIGN(32);
+	    . = ALIGN(32);
+	    *(.no_cache)
+	    *(.no_cache.*)
+	    . = ALIGN(32);
 	} >RAM_D2
 
 	.no_cache_D3 (NOLOAD) :

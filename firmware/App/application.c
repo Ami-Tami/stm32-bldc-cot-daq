@@ -74,12 +74,15 @@ static void _application_loop(void) {
 		server_send_data(s_packet_timer, packet_size);
 
 	}
-	else if (s_buffer_ready_full) {
+	if (s_buffer_ready_full) {
 		uint16_t packet_size = packet_timer_delta_fill((uint16_t*)s_packet_timer, &s_buffer_timer[DMA_HALF_BUFFER_SIZE], &s_last_capture);
 		s_buffer_ready_full = false;
 		server_send_data(s_packet_timer, packet_size);
-	} else if (s_adc_ready_half) {
+	}
+	if (s_adc_ready_half) {
 		const size_t half_buffer =  (DMA_HALF_BUFFER_SIZE * ADC_CHANNEL_COUNT);
+
+		SCB_InvalidateDCache_by_Addr(s_adc_samples, sizeof(uint16_t) * half_buffer);
 		packet_header_t header;
 		packet_adc_init(&header);
 
@@ -88,13 +91,16 @@ static void _application_loop(void) {
 
 		server_send_data(&header, sizeof(header));
 		server_send_data(s_adc_samples, half_buffer * sizeof(uint16_t));
+
 		server_send_data(&crc, sizeof(crc));
 		s_adc_ready_half = false;
-	} else if (s_adc_ready_full) {
+	}
+	if (s_adc_ready_full) {
 		const size_t half_buffer =  (DMA_HALF_BUFFER_SIZE * ADC_CHANNEL_COUNT);
 		packet_header_t header;
 		packet_adc_init(&header);
 
+		SCB_InvalidateDCache_by_Addr(&s_adc_samples[half_buffer], sizeof(uint16_t) * half_buffer);
 		uint32_t crc = HAL_CRC_Calculate(&hcrc, (uint32_t*)&header, sizeof(header));
 		crc = HAL_CRC_Accumulate(&hcrc, (uint32_t*)&s_adc_samples[half_buffer], half_buffer * sizeof(uint16_t));
 
@@ -133,7 +139,7 @@ static void _interrupt_dma_adc_half(ADC_HandleTypeDef* hadc) {
 }
 
 static void _interrupt_dma_adc_full(ADC_HandleTypeDef* hadc) {
-	s_adc_ready_half = false;
+	s_adc_ready_full = true;
 }
 
 

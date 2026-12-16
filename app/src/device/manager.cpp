@@ -92,10 +92,10 @@ namespace Device {
         assert(data.size() % ADC_CHANNEL_COUNT == 0);
 
         size_t nChan = data.size() / ADC_CHANNEL_COUNT;
-
         size_t start = this->m_adcSamples[0].size();
         for(size_t i = 0; i < ADC_CHANNEL_COUNT; i++) 
             this->m_adcSamples[i].resize(start + nChan);
+
 
         for(size_t n = 0; n < nChan; n++) {
             for(size_t j = 0; j < ADC_CHANNEL_COUNT; j++) {
