@@ -103,6 +103,8 @@ class Manager {
     void BeginCapture();
     void EndCapture();
 
+    void ExportToCSV(bool raw = false);
+
     inline const FFTHandler &GetFFT() const { return m_fft; }
     inline config_t &GetConfig() { return m_deviceConfig; }
 

@@ -3,8 +3,25 @@
 #include "vendor/crc.h"
 #include <pocketfft_hdronly.h>
 #include <numeric>
+#include <nfd.h>
+#include <filesystem>
+#include <iostream>
 
 namespace Device {
+
+static std::optional<std::filesystem::path> _OpenFolder() {
+    nfdchar_t* outPath = nullptr;
+
+    nfdresult_t ret = NFD_PickFolderU8(&outPath, nullptr);
+
+    if (ret != NFD_OKAY) return std::nullopt;
+
+    std::filesystem::path path(outPath);
+    NFD_FreePathU8(outPath);
+
+    return path;
+}
+
 void PacketParser::Feed(const std::span<const uint8_t> data) {
     m_buffer.insert(m_buffer.end(), data.begin(), data.end());
 
@@ -156,7 +173,6 @@ static std::vector<double> _CalculateSpeed(const std::vector<uint32_t> samples, 
                                            uint32_t sampleCount) {
     std::vector<double> output(samples.size(), 0);
 
-    // Something broke so gonna fix later
     const double mult = (60.0 * (double)clockSpeed) / ((double)sampleCount);
     for (size_t i = 0; i < samples.size(); i++) {
         output[i] = mult / (double)samples[i];
@@ -202,6 +218,100 @@ void Manager::EndCapture() {
     m_adcValuesFile.close();
 
     if (m_fftThread.joinable()) m_fftThread.join();
+}
+
+
+void Manager::ExportToCSV(bool raw /*= false*/) {
+    static const size_t c_sampleProcessCount = 1024;
+
+    if (m_isCapturing) return;
+    // Somehting is accessing it
+    if (m_adcValuesFile.is_open() || m_timerValueFile.is_open()) return;
+
+    auto ret = _OpenFolder();
+    if (!ret.has_value()) return;
+
+    std::filesystem::path exportPath = ret.value();
+
+    // Locale stuff
+    std::locale loc("");
+    const char decimalSep = std::use_facet<std::numpunct<char>>(loc).decimal_point();
+    const char delimiter = (decimalSep == ',') ? ';' : ',';
+
+    // Timer export
+    {
+        std::ifstream input;
+        std::ofstream output;
+
+        input.open(m_timerValuePath, std::ios::binary);
+        output.imbue(loc);
+        output.open(exportPath / "speed.csv", std::ios::out | std::ios::trunc);
+
+        std::vector<uint32_t> samples(c_sampleProcessCount);
+
+        while (input.read((char*)samples.data(), samples.size() * sizeof(uint32_t)) || input.gcount() > 0) {
+            const size_t samplesCount = input.gcount() / sizeof(uint32_t);
+
+            
+            std::vector<double> values(samples.begin(), samples.begin() + samplesCount);
+            if (!raw) {
+                std::vector<uint32_t> sampleBit(samples.begin(), samples.begin() + samplesCount);
+                // TODO Fix
+                // values = _CalculateSpeed(sampleBit, m_deviceInfo.clock, m_deviceConfig.encoder_resolution);
+                values = _CalculateSpeed(sampleBit, 200000000, 600);
+            } 
+
+            for (auto val : values) {
+                output << val << "\n";
+            }
+        }
+
+        input.close();
+        output.close();
+    }
+
+    // ADC export
+    {
+        std::ifstream input;
+        std::ofstream output;
+
+        input.open(m_adcValuesPath, std::ios::binary);
+        output.imbue(loc);
+        output.open(exportPath / "adc.csv", std::ios::out | std::ios::trunc);
+
+        const auto& facet =
+            std::use_facet<std::numpunct<char>>(output.getloc());
+
+        std::vector<uint16_t> samples(c_sampleProcessCount);
+
+        const uint32_t adcRes = Manager::Get().GetADCResolution();
+        double mults[ADC_CHANNEL_COUNT];
+        for (int i = 0; i < ADC_CHANNEL_COUNT; i++) {
+            mults[i] = (m_deviceConfig.adc_config[i].max_val - m_deviceConfig.adc_config[i].min_val) / adcRes;
+        }
+
+        while (input.read((char*)samples.data(), samples.size() * sizeof(uint16_t)) || input.gcount() > 0) {
+            const size_t samplesCount = input.gcount() / sizeof(uint16_t);
+            std::vector<double> values(samples.begin(), samples.begin() + samplesCount);
+            for (int i = 0; i < samplesCount; i += ADC_CHANNEL_COUNT) {
+                for (int j = 0; j < ADC_CHANNEL_COUNT; j++) {
+                    double val = values[i + j];
+                    if (!raw) {
+                        if (m_deviceConfig.adc_config[j].enabled) {
+                            val = val * mults[j] + m_deviceConfig.adc_config[j].min_val;
+                        }
+                    }
+
+                    output << val << delimiter;
+                }
+                output << "\n";
+            }
+        }
+
+        input.close();
+        output.close();
+    }
+
 }
 
 static std::optional<std::filesystem::path> _GetUserFolder() {

@@ -75,7 +75,6 @@ float ImGuiManager::RenderDeviceBar() {
     } else if (TCP::ClientManager::Get().IsConnecting()) {
         status = "Connecting...";
     }
-
     ImGui::Text("STM32 COT DAQ: %s", status);
 
     if (!TCP::ClientManager::Get().IsConnecting()) {
@@ -92,6 +91,23 @@ float ImGuiManager::RenderDeviceBar() {
         }
 
     }
+
+    if (device.m_isCapturing)
+        ImGui::BeginDisabled();
+
+    ImGui::SameLine();
+    if (ImGui::Button("Export to CSV")) {
+        Device::Manager::Get().ExportToCSV(false);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Export to CSV (Raw)")) {
+        Device::Manager::Get().ExportToCSV(true);
+    }
+
+    if (device.m_isCapturing)
+        ImGui::EndDisabled();
+
+
     if (TCP::ClientManager::Get().IsConnected()) {
         ImGui::PushItemWidth(140.0f);
         ImGui::Text("Device Info: Type: %s, Timer Clock: %uMHz", device.GetDeviceName().c_str(), device.GetDeviceClock() / 1000000);
@@ -222,12 +238,12 @@ void ImGuiManager::RenderPlots(float y) {
         ImGuiWindowFlags_NoScrollbar
     );
 
-
     float resolution = device.GetEffectiveResolution(false);
     std::string plotName;
     int adcChannel = -1;
 
     if (ImGui::BeginTabBar("##plotBar")) {
+
         if (ImGui::BeginTabItem("Fourier")) {
             std::vector<double> mag;
             if(ImGui::BeginTabBar("##subplotbar")) {
@@ -296,7 +312,7 @@ void ImGuiManager::RenderPlots(float y) {
             std::vector<double> mag;
             if(ImGui::BeginTabBar("##subplotbar")) {
                 if(ImGui::BeginTabItem("Speed##timeplot")) {
-                    plotName = "Speed FFT";
+                    plotName = "Speed";
 
                     mag = fft.GetSpeedPlot();
                     ImGui::EndTabItem();
@@ -324,13 +340,6 @@ void ImGuiManager::RenderPlots(float y) {
 
             if (adcChannel > -1) resolution = device.GetEffectiveResolution(true);
 
-            std::vector<double> freq(mag.size(), 0);
-
-            const double mult = 1.0 / resolution;
-            for(size_t i = 0; i < freq.size(); i++) {
-                freq[i] = i * mult;
-            }
-
             static bool s_showRawValues = false;
             if (adcChannel < 0) {
                 ImGui::Text("Average speed: %f", fft.GetSpeedAverage());
@@ -339,8 +348,16 @@ void ImGuiManager::RenderPlots(float y) {
                 ImGui::Checkbox("Show raw ADC values", &s_showRawValues);
             }
             
-            if (adcChannel != 100) {
-                mag = fft.GetADCPlot(adcChannel, s_showRawValues);
+            if (adcChannel >= 0) {
+                if (adcChannel == 100) mag = fft.GetADCPlot(0, false); // Just for Freq calculation
+                else mag = fft.GetADCPlot(adcChannel, s_showRawValues);
+            }
+
+            std::vector<double> freq(mag.size(), 0);
+
+            const double mult = 1.0 / resolution;
+            for (size_t i = 0; i < freq.size(); i++) {
+                freq[i] = i * mult;
             }
 
             if(ImPlot::BeginPlot(plotName.c_str(), ImVec2(-1, -1))) {
