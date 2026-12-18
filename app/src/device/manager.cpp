@@ -104,6 +104,24 @@ void FFTHandler::ParseADC(const std::vector<uint16_t> &data) {
     }
 }
 
+const std::vector<double> FFTHandler::GetADCPlot(int i, bool raw) const { 
+    if (raw) return m_adcPlot[i]; 
+
+    const uint32_t adcRes = Manager::Get().GetADCResolution();
+    if (adcRes == 0) return {};
+
+    const config_adc_setup_t& adcConfig = Manager::Get().GetConfig().adc_config[i];
+
+    if (!adcConfig.enabled) return m_adcPlot[i];
+    std::vector<double> ret(m_adcPlot[i].begin(), m_adcPlot[i].begin() + m_adcPlot[i].size());
+    double mult = (adcConfig.max_val - adcConfig.min_val) / (float)adcRes;
+
+    for (auto& value : ret) {
+        value = value * mult + adcConfig.min_val;
+    }
+    return ret;
+}
+
 void FFTHandler::CalculateFFT() {
     if (m_speedSamples.size() >= m_speedSize) {
         std::vector<double> input(m_speedSamples.begin(), m_speedSamples.begin() + m_speedSize);

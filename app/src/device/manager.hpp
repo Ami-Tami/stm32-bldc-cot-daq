@@ -51,7 +51,7 @@ class FFTHandler {
     inline bool HasSpeedFFT() const { return m_hasSpeedFFT; }
 
     inline const std::vector<double> GetSpeedPlot() const { return m_speedPlot; }
-    inline const std::vector<double> GetADCPlot(int i) const { return m_adcPlot[i]; }
+    const std::vector<double> GetADCPlot(int i, bool raw = false) const;
 
     inline const std::vector<double> &GetSpeedFFT() const {
         std::lock_guard lock(m_mutex);
@@ -111,11 +111,15 @@ class Manager {
     inline const device_conf_t &GetDeviceInfo() const { return m_deviceInfo; }
 
     inline uint32_t GetEffectiveResolution(bool isADC) const {
+        if (m_deviceConfig.adc_div == 0) return 0;
+        else if (m_deviceConfig.encoder_resolution == 0) return 0;
+
         uint32_t base = m_deviceConfig.encoder_resolution;
         if (isADC) base /= m_deviceConfig.adc_div;
 
         return base << m_deviceConfig.encoder_mode;
     }
+    inline uint32_t GetADCResolution() const { return m_adcResolution;  }
 
    private:
     void _ProcessPacket(const packet_header_t *header);
