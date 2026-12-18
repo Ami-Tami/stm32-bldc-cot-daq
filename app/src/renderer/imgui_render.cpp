@@ -210,10 +210,6 @@ float ImGuiManager::RenderDeviceBar() {
 void ImGuiManager::RenderPlots(float y) {
     Device::Manager& device = Device::Manager::Get();
     const Device::FFTHandler& fft = device.GetFFT();
-    
-    if (!fft.HasSpeedFFT()) {
-        return;
-    }
 
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, io.DisplaySize.y - y));
@@ -282,9 +278,8 @@ void ImGuiManager::RenderPlots(float y) {
                 if (adcChannel == 100) {
                     for(int i = 0; i < ADC_CHANNEL_COUNT; i++) {
                         mag = fft.GetADCFFT(i);
-                        const char* plotADC = std::format("ADC {}", i+1).c_str();
-                        ImPlot::PlotLine(plotADC, freq.data(), mag.data(), (int)mag.size());
-                        ImPlot::PlotScatter(plotADC, freq.data(), mag.data(), (int)mag.size());
+                        ImPlot::PlotLine(std::format("ADC {}", i + 1).c_str(), freq.data(), mag.data(), (int)mag.size());
+                        ImPlot::PlotScatter(std::format("ADC {}", i + 1).c_str(), freq.data(), mag.data(), (int)mag.size());
                     }
                 } 
                 else {
@@ -311,7 +306,6 @@ void ImGuiManager::RenderPlots(float y) {
                     ImGui::PushID(0x200 + i);
                     if(ImGui::BeginTabItem(std::format("ADC{}##timeplot", i+1).c_str())) {
                         plotName = std::format("ADC{}", i + 1);
-                        mag = fft.GetADCPlot(i);
                         adcChannel = i;
                         ImGui::EndTabItem();
                     }
@@ -320,8 +314,6 @@ void ImGuiManager::RenderPlots(float y) {
                 
                 if(ImGui::BeginTabItem("All ADC##timeplot")) {
                     plotName = "All ADC";
-
-                    mag = fft.GetADCPlot(0);
                     adcChannel = 100;
                     ImGui::EndTabItem();
                 }
@@ -339,8 +331,16 @@ void ImGuiManager::RenderPlots(float y) {
                 freq[i] = i * mult;
             }
 
+            static bool s_showRawValues = false;
             if (adcChannel < 0) {
                 ImGui::Text("Average speed: %f", fft.GetSpeedAverage());
+            }
+            else {
+                ImGui::Checkbox("Show raw ADC values", &s_showRawValues);
+            }
+            
+            if (adcChannel != 100) {
+                mag = fft.GetADCPlot(adcChannel, s_showRawValues);
             }
 
             if(ImPlot::BeginPlot(plotName.c_str(), ImVec2(-1, -1))) {
@@ -350,16 +350,14 @@ void ImGuiManager::RenderPlots(float y) {
                 if (adcChannel == 100) {
                     for(int i = 0; i < ADC_CHANNEL_COUNT; i++) {
                         mag = fft.GetADCPlot(i);
-                        const char* plotADC = std::format("ADC {}", i+1).c_str();
-                        ImPlot::PlotLine(plotADC, freq.data(), mag.data(), (int)mag.size());
-                        ImPlot::PlotScatter(plotADC, freq.data(), mag.data(), (int)mag.size());
+                        ImPlot::PlotLine(std::format("ADC {}", i + 1).c_str(), freq.data(), mag.data(), (int)mag.size());
+                        ImPlot::PlotScatter(std::format("ADC {}", i + 1).c_str(), freq.data(), mag.data(), (int)mag.size());
                     }
                 } 
                 else {
                     ImPlot::PlotLine(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
                     ImPlot::PlotScatter(plotName.c_str(), freq.data(), mag.data(), (int)mag.size());
                 }
-
 
                 ImPlot::EndPlot();
             }
